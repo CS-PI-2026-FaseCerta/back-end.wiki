@@ -1,69 +1,70 @@
 ```mermaid
----
-config:
-  theme: mc
-  layout: elk
----
 classDiagram
-direction LR
+    direction TB
+
     class Cliente {
-	    +UUID id
-	    +String telefone
-	    +String cep
-	    +String endereco
+        <<Abstract>>
+        +UUID id
+        +String telefone
+        +String endereco
     }
 
     class PessoaFisica {
-	    +String nome_completo
-	    +String cpf
+        +String nome_completo
+        +String cpf
     }
 
     class PessoaJuridica {
-	    +String razao_social
-	    +String cnpj
-	    +String insc_estadual
+        +String razao_social
+        +String cnpj
     }
-
-    class Usuario {
-	    +UUID id
-	    +String email
-	    +String senha_hash
-	    +Enum perfil
-	    +autenticar()
-    }
-
-    class Servico {
-	    +UUID id
-	    +String nome
-	    +String categoria
-	    +Enum tipo_cobranca
-	    +Decimal valor
-    }
-
-    class Peca {
-	    +UUID id
-	    +String nome
-	    +Decimal custo
-	    +Decimal preco_venda
-	    +Int quantidade_estoque
-    }
-
-    class OrdemServico {
-	    +UUID id
-	    +String numero_os
-	    +Date data_criacao
-	    +Enum status
-	    +calcularTotal()
-    }
-
-	<<Abstract>> Cliente
 
     Cliente <|-- PessoaFisica : Herança
     Cliente <|-- PessoaJuridica : Herança
+
+    class Usuario {
+        +UUID id
+        +String email
+        +String senha_hash
+        +Enum perfil
+        +autenticar()
+    }
+
+    class Servico {
+        +UUID id
+        +String nome
+        +Decimal valor
+    }
+
+    class Peca {
+        +UUID id
+        +String nome
+        +Decimal preco_venda
+    }
+
+    class OrdemServico {
+        +UUID id
+        +String numero_os
+        +Decimal valor_total
+        +Enum status_os
+        +gerarPDF()
+    }
+
+    class Pagamento {
+        +UUID id
+        +Decimal valor_parcela
+        +String metodo_pagamento
+        +String status_pagamento
+        +Date data_vencimento
+        +Date data_pagamento
+    }
+
+    %% Relacionamentos
+    Usuario "1" --> "*" OrdemServico : registra
     OrdemServico "*" --> "1" Cliente : pertence a
     OrdemServico "*" --> "*" Servico : contém
     OrdemServico "*" --> "*" Peca : utiliza
-    Usuario "1" --> "*" OrdemServico : registra
+    OrdemServico "1" --> "1..*" Pagamento : gera
 ``` 
 
 # Visão Geral do Diagrama de Classes
@@ -153,19 +154,26 @@ Representa peças ou produtos utilizados no serviços:
 Para questões de muitos-para-muitos do Diagrama de Classes, o banco de dados utilizará as tabelas associativas `os_servicos` e `os_pecas`. A função principal delas não é apenas ligar as chaves estrangeiras, mas também guardar as entidades e **congelar os preços unitários** no exato dia da criação da OS, assegurando que mudanças futuras no catálogo base não corrompam o histórico financeiro das Ordens de Serviços antigas.
 
 ```mermaid
----
-config:
-  layout: elk
----
 erDiagram
+    USUARIO ||--o{ ORDEM_SERVICO : "registra"
     ORDEM_SERVICO ||--o{ OS_SERVICOS : "contém"
     SERVICO ||--o{ OS_SERVICOS : "é listado em"
     
     ORDEM_SERVICO ||--o{ OS_PECAS : "contém"
     PECA ||--o{ OS_PECAS : "é utilizada em"
 
+    ORDEM_SERVICO ||--o{ PAGAMENTOS : "possui"
+
+    USUARIO {
+        uuid id PK
+        string email
+        string senha_hash
+        string perfil
+    }
+
     ORDEM_SERVICO {
         uuid id PK
+        uuid usuario_id FK
         string numero_os
         decimal valor_total_os
         string status
@@ -188,7 +196,6 @@ erDiagram
         uuid servico_id FK
         decimal quantidade
         decimal valor_unitario_cobrado
-        decimal subtotal_servico
     }
 
     OS_PECAS {
@@ -196,7 +203,17 @@ erDiagram
         uuid peca_id FK
         decimal quantidade
         decimal valor_unitario_cobrado
-        decimal subtotal_peca
+    }
+
+    PAGAMENTOS {
+        uuid id PK
+        uuid os_id FK
+        decimal valor_parcela
+        string metodo_pagamento "Ex: Pix, Cartão, Boleto"
+        string status_pagamento "Ex: Pendente, Pago"
+        int numero_parcela "Para controle de parcelado"
+        date data_vencimento
+        date data_pagamento
     }
 ```
 
