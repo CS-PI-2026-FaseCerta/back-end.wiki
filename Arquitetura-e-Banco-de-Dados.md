@@ -3,26 +3,39 @@ classDiagram
     direction TB
 
     class Cliente {
-        <<Abstract>>
         +UUID id
-        +String telefone
-        +String cep
-        +String endereco
-    }
+        +Enum tipo_pessoa
 
-    class PessoaFisica {
+        %% Pessoa Física
         +String nome_completo
         +String cpf
-    }
 
-    class PessoaJuridica {
+        %% Pessoa Jurídica
         +String razao_social
         +String cnpj
         +String insc_estadual
-    }
+        +String insc_municipal
 
-    Cliente <|-- PessoaFisica : Herança
-    Cliente <|-- PessoaJuridica : Herança
+        %% Dados Compartilhados
+        +String telefone
+
+        %% Endereço
+        +String cep
+        +String logradouro
+        +String numero
+        +String complemento
+        +String bairro
+        +String cidade
+        +String estado
+
+        %% Extras
+        +Text anotacoes
+
+        %% Auditoria
+        +UUID created_by
+        +Timestamp created_at
+        +Timestamp updated_at
+    }
 
     class Usuario {
         +UUID id
@@ -65,8 +78,9 @@ classDiagram
     }
 
     %% Relacionamentos
+    Usuario "1" --> "*" Cliente : cadastra
     Usuario "1" --> "*" OrdemServico : registra
-    OrdemServico "*" --> "1" Cliente : pertence a
+    Cliente "1" --> "*" OrdemServico : possui
     OrdemServico "*" --> "*" Servico : contém
     OrdemServico "1" --> "1..*" Pagamento : gera
 ``` 
