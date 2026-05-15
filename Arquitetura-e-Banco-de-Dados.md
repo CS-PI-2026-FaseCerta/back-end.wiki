@@ -6,6 +6,7 @@ classDiagram
         <<Abstract>>
         +UUID id
         +String telefone
+        +String cep
         +String endereco
     }
 
@@ -17,6 +18,7 @@ classDiagram
     class PessoaJuridica {
         +String razao_social
         +String cnpj
+        +String insc_estadual
     }
 
     Cliente <|-- PessoaFisica : Herança
@@ -33,20 +35,23 @@ classDiagram
     class Servico {
         +UUID id
         +String nome
-        +Decimal valor
-    }
-
-    class Peca {
-        +UUID id
-        +String nome
-        +Decimal preco_venda
+        +String categoria
+        +Enum tipo_cobranca
+        +Decimal valor_base
     }
 
     class OrdemServico {
         +UUID id
         +String numero_os
+        +Date data_criacao
+        +Decimal valor_subtotal
+        +Enum desconto_tipo
+        +Decimal desconto_digitado
+        +Decimal valor_desconto_calculado
+        +Decimal valor_adicional
         +Decimal valor_total
         +Enum status_os
+        +calcularTotal()
         +gerarPDF()
     }
 
@@ -63,7 +68,6 @@ classDiagram
     Usuario "1" --> "*" OrdemServico : registra
     OrdemServico "*" --> "1" Cliente : pertence a
     OrdemServico "*" --> "*" Servico : contém
-    OrdemServico "*" --> "*" Peca : utiliza
     OrdemServico "1" --> "1..*" Pagamento : gera
 ``` 
 
@@ -72,86 +76,73 @@ classDiagram
 Este diagrama representa a estrutura central do sistema de back-end, modelando entidades relacionadas à gestão de clientes, usuários e ordens de serviço. Ele segue princípios de Programação Orientada a Objetos (POO), como herança, encapsulamento e associação entre classes.
 
 ## Classe Abstrata: `Cliente`
-
 - `id`: Identificador único (UUID)
 - `telefone`: Contato
 - `cep`: Código postal
 - `endereco`: Endereço completo
 
 ### Especializações de Cliente
-
-`Pessoa Física`
+`PessoaFisica`
 Representa pessoas naturais:
-
 - `nome_completo`
 - `cpf`
 
 `PessoaJuridica`
-Representa empresas
-
+Representa empresas:
 - `razao_social`
 - `cnpj`
-- ìnsc_estadual`
+- `insc_estadual`
 
-### Herança
+#### Herança
 Ambas as classes herdam de `Cliente`, reutilizando seus atributos e estendendo com informações específicas.
 
 ## Classe `Usuario`
 Representa os usuários do sistema (ex: funcionários, administradores):
-
 - `id`: Identificador único (UUID)
 - `email`: Login
 - `senha_hash`: Senha criptografada
 - `perfil`: Tipo de usuário (enum)
-- `autenticar()`: Método de autentificação
+- `autenticar()`: Método de autenticação
 
 ## Classe `Servico`
-Define os serviços oferecidos:
-
+Define os serviços oferecidos no catálogo:
 - `id`: Identificador único (UUID)
-- `nome`
+- `nome`: Descrição do serviço
 - `categoria`: Categoria do serviço
-- `tipo_cobranca`: Forma de cobrança (ex: fixo, por hora)
-- `valor`
-
-## Classe `Peca`
-Representa peças ou produtos utilizados no serviços:
-
-- `id`: Identificador único (UUID)
-- `nome`
-- `custo`: Valor pago da peça
-- `preco_venda`: Preço que a peça será vendida
-- `quantidade_estoque`:
+- `tipo_cobranca`: Forma de cobrança (ex: REAL, US)
+- `valor_base`: Valor padrão de tabela
 
 ## Classe `OrdemServico`
-É a entidade central do sistema, representando uma ordem de serviço:
-
+É a entidade central do sistema, representando uma ordem de serviço e seu fechamento financeiro:
 - `id`: Identificador único (UUID)
-- `numero_os`: Identificador da OS
+- `numero_os`: Identificador visual da OS
 - `data_criacao`: Data em que a OS foi criada
-- `status`: Estado atual (enum)
-- `calcularTotal()`: Método responsável por calcular o valor total da ordem
+- `valor_subtotal`: Soma limpa dos serviços
+- `desconto_tipo`: Define se o desconto foi em Valor (R$) ou Percentual (%)
+- `desconto_digitado`: O número que o usuário digitou no campo de desconto
+- `valor_desconto_calculado`: O valor exato em Reais abatido do subtotal
+- `valor_adicional`: Taxas extras (ex: deslocamento)
+- `valor_total`: Valor final da OS após todos os cálculos
+- `status_os`: Estado atual (enum: Aberto, Finalizado, etc)
+- `calcularTotal()`: Método responsável por processar o subtotal, aplicar o desconto, somar o adicional e fechar o valor total.
 
 ## Relacionamentos entre Classes
 ### Ordem de Serviço e Cliente
-- Uma `OdemServico` pertence a **um único cliente**
-- Um `Cliente` pode ter **várias ordens de serviço**
+- Uma `OrdemServico` pertence a um único cliente
+- Um `Cliente` pode ter várias ordens de serviço
 
 ### Ordem de Serviço e Serviço
-- Uma `OrdemServico` pode conter **vários serviços**
-- Um `Servico`Pode estar em **várias ordens**
+- Uma `OrdemServico` pode conter vários serviços
+- Um `Servico` pode estar listado em várias ordens
 
-## Ordem de Serviço e Peça
-- Uma `OrdemServico` pode utilizar **várias peças**
-- Uma `Peca` pode ser usada em **várias ordens**
-
-## Usuário e Ordem de Serviço
-- Um `Usuario` pode registrar **várias ordens de serviço**
-- Cada `OrdemServico` é registrada por **um usuário**
+### Usuário e Ordem de Serviço
+- Um `Usuario` pode registrar várias ordens de serviço
+- Cada `OrdemServico` é registrada por um usuário
 
 # Tabelas Associativas (N:N)
-
-Para questões de muitos-para-muitos do Diagrama de Classes, o banco de dados utilizará as tabelas associativas `os_servicos` e `os_pecas`. A função principal delas não é apenas ligar as chaves estrangeiras, mas também guardar as entidades e **congelar os preços unitários** no exato dia da criação da OS, assegurando que mudanças futuras no catálogo base não corrompam o histórico financeiro das Ordens de Serviços antigas.
+Para resolver o relacionamento de muitos-para-muitos entre Ordens de Serviço e Serviços, o banco de dados utilizará a tabela associativa `os_servicos`. A função principal dela não é apenas ligar as chaves estrangeiras, mas também exercer duas regras de negócio cruciais:
+1. Congelar os preços unitários no exato dia da criação da OS, assegurando que mudanças futuras no catálogo base não corrompam o histórico financeiro.
+2. Armazenar anotações exclusivas, permitindo que o técnico insira uma observação específica (ex: "Instalação feita a 3 metros de altura") que pertence apenas àquela OS, sem alterar o serviço original.
 
 ```mermaid
 erDiagram
