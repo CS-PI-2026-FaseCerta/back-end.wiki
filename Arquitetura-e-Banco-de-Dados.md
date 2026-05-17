@@ -4,6 +4,8 @@ classDiagram
 
     class Cliente {
         +UUID id
+
+        %% Identificação
         +Enum tipo_pessoa
 
         %% Pessoa Física
@@ -32,7 +34,7 @@ classDiagram
         +Text anotacoes
 
         %% Auditoria
-        +UUID created_by
+        +UUID created_by FK
         +Timestamp created_at
         +Timestamp updated_at
     }
@@ -42,183 +44,460 @@ classDiagram
         +String email
         +String senha_hash
         +Enum perfil
+
         +autenticar()
     }
 
     class Servico {
         +UUID id
+
+        %% Dados principais
         +String nome
+        +Text descricao
         +String categoria
+
+        %% Precificação
         +Enum tipo_cobranca
         +Decimal valor_base
+
+        %% Auditoria
+        +UUID created_by FK
+        +Timestamp created_at
+        +Timestamp updated_at
     }
 
     class OrdemServico {
         +UUID id
+
+        %% Identificação
         +String numero_os
-        +Date data_criacao
+
+        %% Relacionamentos
+        +UUID cliente_id FK
+        +UUID created_by FK
+
+        %% Financeiro
         +Decimal valor_subtotal
         +Enum desconto_tipo
         +Decimal desconto_digitado
         +Decimal valor_desconto_calculado
         +Decimal valor_adicional
         +Decimal valor_total
+
+        %% Status
         +Enum status_os
+
+        %% Auditoria
+        +Timestamp created_at
+        +Timestamp updated_at
+
         +calcularTotal()
         +gerarPDF()
     }
 
+    class OSServico {
+        +UUID id
+
+        %% Relacionamentos
+        +UUID ordem_servico_id FK
+        +UUID servico_id FK
+
+        %% Execução
+        +Decimal quantidade
+
+        %% Congelamento financeiro
+        +Decimal valor_unitario_cobrado
+        +Decimal valor_total_item
+
+        %% Observações
+        +Text observacao
+
+        %% Auditoria
+        +Timestamp created_at
+    }
+
     class Pagamento {
         +UUID id
+
+        %% Relacionamentos
+        +UUID ordem_servico_id FK
+
+        %% Financeiro
         +Decimal valor_parcela
+
+        %% Controle
         +String metodo_pagamento
         +String status_pagamento
-        +Date data_vencimento
-        +Date data_pagamento
+        +Integer numero_parcela
+
+        %% Datas
+        +Timestamp data_vencimento
+        +Timestamp data_pagamento
+
+        %% Auditoria
+        +Timestamp created_at
     }
 
     %% Relacionamentos
+
     Usuario "1" --> "*" Cliente : cadastra
+    Usuario "1" --> "*" Servico : cadastra
     Usuario "1" --> "*" OrdemServico : registra
+
     Cliente "1" --> "*" OrdemServico : possui
-    OrdemServico "*" --> "*" Servico : contém
+
+    OrdemServico "1" --> "*" OSServico : contém
+    Servico "1" --> "*" OSServico : referencia
+
     OrdemServico "1" --> "1..*" Pagamento : gera
 ``` 
 
 # Visão Geral do Diagrama de Classes
 
-Este diagrama representa a estrutura central do sistema de back-end, modelando entidades relacionadas à gestão de clientes, usuários e ordens de serviço. Ele segue princípios de Programação Orientada a Objetos (POO), como herança, encapsulamento e associação entre classes.
+Este diagrama representa a estrutura central do sistema de back-end, modelando entidades relacionadas à gestão de clientes, usuários, catálogo de serviços, Ordens de Serviço e processamento financeiro. O modelo foi projetado com foco em integridade estrutural, rastreabilidade, precisão monetária e preservação histórica dos dados operacionais.
 
-## Classe Abstrata: `Cliente`
-- `id`: Identificador único (UUID)
-- `telefone`: Contato
-- `cep`: Código postal
-- `endereco`: Endereço completo
+A arquitetura segue princípios de Programação Orientada a Objetos (POO), separação de responsabilidades e modelagem orientada a domínio, utilizando entidades especializadas, auditoria e tabelas associativas ricas para suportar regras críticas do negócio.
 
-### Especializações de Cliente
-`PessoaFisica`
-Representa pessoas naturais:
+---
+
+# Classe `Cliente`
+
+Representa clientes do sistema, permitindo o cadastro unificado de Pessoa Física (PF) e Pessoa Jurídica (PJ) em uma única estrutura.
+
+## Identificação
+- `id`: Identificador único global (UUID)
+- `tipo_pessoa`: Define se o cliente é `PF` ou `PJ`
+
+## Dados de Pessoa Física
+Utilizados exclusivamente quando `tipo_pessoa = PF`:
 - `nome_completo`
 - `cpf`
 
-`PessoaJuridica`
-Representa empresas:
+## Dados de Pessoa Jurídica
+Utilizados exclusivamente quando `tipo_pessoa = PJ`:
 - `razao_social`
 - `cnpj`
 - `insc_estadual`
+- `insc_municipal`
 
-#### Herança
-Ambas as classes herdam de `Cliente`, reutilizando seus atributos e estendendo com informações específicas.
+## Dados Compartilhados
+Informações comuns entre PF e PJ:
+- `telefone`
 
-## Classe `Usuario`
-Representa os usuários do sistema (ex: funcionários, administradores):
+## Endereço
+- `cep`
+- `logradouro`
+- `numero`
+- `complemento`
+- `bairro`
+- `cidade`
+- `estado`
+
+## Informações Extras
+- `anotacoes`: Campo livre para observações administrativas
+
+## Auditoria
+- `created_by`: Usuário responsável pelo cadastro
+- `created_at`: Data de criação
+- `updated_at`: Data da última atualização
+
+## Regras Estruturais
+- O sistema impede CPFs duplicados.
+- O sistema impede CNPJs duplicados.
+- O banco garante coerência entre `tipo_pessoa` e os documentos fiscais através de `CHECK CONSTRAINTS`.
+- Campos exclusivos de PF/PJ aceitam `NULL` de forma controlada.
+- Todo cliente possui rastreabilidade obrigatória do usuário responsável pelo cadastro.
+
+---
+
+# Classe `Usuario`
+
+Representa os usuários autenticáveis do sistema (administradores, gestores, técnicos, etc).
+
+## Atributos
 - `id`: Identificador único (UUID)
-- `email`: Login
-- `senha_hash`: Senha criptografada
-- `perfil`: Tipo de usuário (enum)
-- `autenticar()`: Método de autenticação
+- `email`: Login único do sistema
+- `senha_hash`: Senha criptografada de forma irreversível
+- `perfil`: Perfil de acesso (`ADMIN`, `GESTOR`, `TECNICO`, etc)
 
-## Classe `Servico`
-Define os serviços oferecidos no catálogo:
+## Métodos
+- `autenticar()`: Responsável pela validação de credenciais e emissão de autenticação
+
+## Regras Estruturais
+- Senhas nunca são armazenadas em texto puro.
+- O e-mail possui unicidade obrigatória.
+- O controle de acesso é baseado em RBAC (Role-Based Access Control).
+
+---
+
+# Classe `Servico`
+
+Representa o catálogo oficial de mão de obra e serviços oferecidos pela empresa.
+
+## Dados Principais
 - `id`: Identificador único (UUID)
-- `nome`: Descrição do serviço
-- `categoria`: Categoria do serviço
-- `tipo_cobranca`: Forma de cobrança (ex: REAL, US)
-- `valor_base`: Valor padrão de tabela
+- `nome`: Nome do serviço
+- `descricao`: Descrição detalhada
+- `categoria`: Categoria organizacional do serviço
 
-## Classe `OrdemServico`
-É a entidade central do sistema, representando uma ordem de serviço e seu fechamento financeiro:
+## Precificação
+- `tipo_cobranca`: Tipo de cobrança (`REAL` ou `US`)
+- `valor_base`: Valor padrão oficial do catálogo
+
+## Auditoria
+- `created_by`: Usuário responsável pela criação do serviço
+- `created_at`
+- `updated_at`
+
+## Regras Estruturais
+- Valores financeiros utilizam tipos `DECIMAL/NUMERIC`.
+- O sistema impede arredondamentos imprecisos.
+- Apenas usuários autorizados podem alterar o catálogo.
+
+---
+
+# Classe `OrdemServico`
+
+Representa a entidade central do sistema, responsável por consolidar o trabalho executado, seus serviços, cálculos financeiros e faturamento.
+
+## Identificação
 - `id`: Identificador único (UUID)
-- `numero_os`: Identificador visual da OS
-- `data_criacao`: Data em que a OS foi criada
-- `valor_subtotal`: Soma limpa dos serviços
-- `desconto_tipo`: Define se o desconto foi em Valor (R$) ou Percentual (%)
-- `desconto_digitado`: O número que o usuário digitou no campo de desconto
-- `valor_desconto_calculado`: O valor exato em Reais abatido do subtotal
-- `valor_adicional`: Taxas extras (ex: deslocamento)
-- `valor_total`: Valor final da OS após todos os cálculos
-- `status_os`: Estado atual (enum: Aberto, Finalizado, etc)
-- `calcularTotal()`: Método responsável por processar o subtotal, aplicar o desconto, somar o adicional e fechar o valor total.
+- `numero_os`: Código visual único da Ordem de Serviço
 
-## Relacionamentos entre Classes
-### Ordem de Serviço e Cliente
-- Uma `OrdemServico` pertence a um único cliente
-- Um `Cliente` pode ter várias ordens de serviço
+## Relacionamentos
+- `cliente_id`: Cliente associado à OS
+- `created_by`: Usuário responsável pela criação
 
-### Ordem de Serviço e Serviço
-- Uma `OrdemServico` pode conter vários serviços
-- Um `Servico` pode estar listado em várias ordens
+## Financeiro
+- `valor_subtotal`: Soma bruta dos itens
+- `desconto_tipo`: Tipo do desconto (`VALOR` ou `PERCENTUAL`)
+- `desconto_digitado`: Valor originalmente informado
+- `valor_desconto_calculado`: Valor real abatido
+- `valor_adicional`: Custos adicionais
+- `valor_total`: Resultado financeiro consolidado
 
-### Usuário e Ordem de Serviço
-- Um `Usuario` pode registrar várias ordens de serviço
-- Cada `OrdemServico` é registrada por um usuário
+## Status
+- `status_os`: Estado atual da OS (`ABERTA`, `EM_EXECUCAO`, `FINALIZADA`, `CANCELADA`, etc)
 
-# Tabelas Associativas (N:N)
-Para resolver o relacionamento de muitos-para-muitos entre Ordens de Serviço e Serviços, o banco de dados utilizará a tabela associativa `os_servicos`. A função principal dela não é apenas ligar as chaves estrangeiras, mas também exercer duas regras de negócio cruciais:
-1. Congelar os preços unitários no exato dia da criação da OS, assegurando que mudanças futuras no catálogo base não corrompam o histórico financeiro.
-2. Armazenar anotações exclusivas, permitindo que o técnico insira uma observação específica (ex: "Instalação feita a 3 metros de altura") que pertence apenas àquela OS, sem alterar o serviço original.
+## Auditoria
+- `created_at`
+- `updated_at`
+
+## Métodos
+- `calcularTotal()`: Executa toda a lógica financeira da OS
+- `gerarPDF()`: Responsável pela geração documental
+
+## Regras Estruturais
+- O valor total nunca pode ser informado manualmente pelo usuário.
+- O sistema executa todos os cálculos no back-end.
+- Ordens finalizadas ou canceladas não podem ser alteradas.
+- Toda criação/edição utiliza transações de banco (`Database Transactions`).
+
+---
+
+# Classe `OSServico`
+
+Representa a tabela associativa rica entre `OrdemServico` e `Servico`.
+
+Esta entidade deixou de ser apenas uma tabela de junção simples e passou a armazenar informações críticas de execução e congelamento financeiro.
+
+## Relacionamentos
+- `ordem_servico_id`
+- `servico_id`
+
+## Execução
+- `quantidade`
+
+## Congelamento Financeiro
+- `valor_unitario_cobrado`: Valor efetivamente praticado no momento da OS
+- `valor_total_item`: Total consolidado daquele item
+
+## Observações
+- `observacao`: Anotações específicas daquele serviço executado
+
+## Auditoria
+- `created_at`
+
+## Regras Estruturais
+- O valor cobrado é congelado permanentemente.
+- Alterações futuras no catálogo não afetam OS antigas.
+- Cada item da OS pode possuir observações independentes.
+
+---
+
+# Classe `Pagamento`
+
+Representa o controle financeiro das parcelas e recebimentos relacionados à Ordem de Serviço.
+
+## Relacionamentos
+- `ordem_servico_id`
+
+## Financeiro
+- `valor_parcela`
+
+## Controle
+- `metodo_pagamento`
+- `status_pagamento`
+- `numero_parcela`
+
+## Datas
+- `data_vencimento`
+- `data_pagamento`
+
+## Auditoria
+- `created_at`
+
+---
+
+# Relacionamentos Entre Classes
+
+## Usuário e Cliente
+- Um `Usuario` pode cadastrar vários `Clientes`
+- Todo `Cliente` possui um usuário responsável pelo cadastro
+
+## Usuário e Serviço
+- Um `Usuario` pode cadastrar vários `Servicos`
+
+## Usuário e Ordem de Serviço
+- Um `Usuario` pode registrar várias `OrdensServico`
+
+## Cliente e Ordem de Serviço
+- Um `Cliente` pode possuir várias `OrdensServico`
+- Cada `OrdemServico` pertence a um único cliente
+
+## Ordem de Serviço e Serviços Executados
+- Uma `OrdemServico` possui vários registros em `OSServico`
+- Um `Servico` pode participar de várias Ordens de Serviço
+- `OSServico` atua como entidade intermediária rica responsável por congelamento financeiro e observações operacionais
+
+## Ordem de Serviço e Pagamentos
+- Uma `OrdemServico` pode gerar uma ou mais parcelas/pagamentos
+
+---
+
+# Modelo ERD (Entity Relationship Diagram)
 
 ```mermaid
 erDiagram
-    USUARIO ||--o{ ORDEM_SERVICO : "registra"
-    ORDEM_SERVICO ||--o{ OS_SERVICOS : "contém"
-    SERVICO ||--o{ OS_SERVICOS : "é listado em"
-    
-    ORDEM_SERVICO ||--o{ OS_PECAS : "contém"
-    PECA ||--o{ OS_PECAS : "é utilizada em"
 
-    ORDEM_SERVICO ||--o{ PAGAMENTOS : "possui"
+    USUARIO ||--o{ CLIENTE : cadastra
+    USUARIO ||--o{ SERVICO : cadastra
+    USUARIO ||--o{ ORDEM_SERVICO : registra
+
+    CLIENTE ||--o{ ORDEM_SERVICO : possui
+
+    ORDEM_SERVICO ||--o{ OS_SERVICOS : contem
+    SERVICO ||--o{ OS_SERVICOS : referencia
+
+    ORDEM_SERVICO ||--o{ PAGAMENTOS : gera
 
     USUARIO {
-        uuid id PK
+        uuid id
         string email
         string senha_hash
         string perfil
     }
 
-    ORDEM_SERVICO {
-        uuid id PK
-        uuid usuario_id FK
-        string numero_os
-        decimal valor_total_os
-        string status
+    CLIENTE {
+        uuid id
+
+        string tipo_pessoa
+
+        string nome_completo
+        string cpf
+
+        string razao_social
+        string cnpj
+
+        string insc_estadual
+        string insc_municipal
+
+        string telefone
+
+        string cep
+        string logradouro
+        string numero
+        string complemento
+        string bairro
+        string cidade
+        string estado
+
+        text anotacoes
+
+        uuid created_by
+
+        timestamp created_at
+        timestamp updated_at
     }
 
     SERVICO {
-        uuid id PK
+        uuid id
+
         string nome
+        text descricao
+        string categoria
+
+        string tipo_cobranca
         decimal valor_base
+
+        uuid created_by
+
+        timestamp created_at
+        timestamp updated_at
     }
 
-    PECA {
-        uuid id PK
-        string nome
-        decimal preco_venda_base
+    ORDEM_SERVICO {
+        uuid id
+
+        uuid cliente_id
+        uuid created_by
+
+        string numero_os
+
+        decimal valor_subtotal
+        string desconto_tipo
+        decimal desconto_digitado
+        decimal valor_desconto_calculado
+        decimal valor_adicional
+        decimal valor_total
+
+        string status_os
+
+        timestamp created_at
+        timestamp updated_at
     }
 
     OS_SERVICOS {
-        uuid os_id FK
-        uuid servico_id FK
-        decimal quantidade
-        decimal valor_unitario_cobrado
-    }
+        uuid id
 
-    OS_PECAS {
-        uuid os_id FK
-        uuid peca_id FK
+        uuid ordem_servico_id
+        uuid servico_id
+
         decimal quantidade
+
         decimal valor_unitario_cobrado
+        decimal valor_total_item
+
+        text observacao
+
+        timestamp created_at
     }
 
     PAGAMENTOS {
-        uuid id PK
-        uuid os_id FK
+        uuid id
+
+        uuid ordem_servico_id
+
         decimal valor_parcela
-        string metodo_pagamento "Ex: Pix, Cartão, Boleto"
-        string status_pagamento "Ex: Pendente, Pago"
-        int numero_parcela "Para controle de parcelado"
-        date data_vencimento
-        date data_pagamento
+
+        string metodo_pagamento
+        string status_pagamento
+
+        int numero_parcela
+
+        timestamp data_vencimento
+        timestamp data_pagamento
+
+        timestamp created_at
     }
 ```
-
