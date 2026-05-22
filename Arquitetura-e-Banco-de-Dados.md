@@ -54,7 +54,6 @@ classDiagram
         %% Dados principais
         +String nome
         +Text descricao
-        +String categoria
 
         %% Precificação
         +Enum tipo_cobranca
