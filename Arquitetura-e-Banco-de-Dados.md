@@ -35,15 +35,28 @@ classDiagram
 
         %% Auditoria
         +UUID created_by FK
+
         +Timestamp created_at
         +Timestamp updated_at
+        +Timestamp deleted_at
     }
 
     class Usuario {
         +UUID id
+
+        %% Acesso
         +String email
         +String senha_hash
         +Enum perfil
+
+        %% Segurança
+        +Boolean ativo
+        +Timestamp ultimo_login_at
+
+        %% Auditoria
+        +Timestamp created_at
+        +Timestamp updated_at
+        +Timestamp deleted_at
 
         +autenticar()
     }
@@ -61,8 +74,10 @@ classDiagram
 
         %% Auditoria
         +UUID created_by FK
+
         +Timestamp created_at
         +Timestamp updated_at
+        +Timestamp deleted_at
     }
 
     class OrdemServico {
@@ -77,18 +92,24 @@ classDiagram
 
         %% Financeiro
         +Decimal valor_subtotal
+
         +Enum desconto_tipo
         +Decimal desconto_digitado
         +Decimal valor_desconto_calculado
+
         +Decimal valor_adicional
         +Decimal valor_total
 
         %% Status
         +Enum status_os
 
+        %% Observações
+        +Text observacao_geral
+
         %% Auditoria
         +Timestamp created_at
         +Timestamp updated_at
+        +Timestamp deleted_at
 
         +calcularTotal()
         +gerarPDF()
@@ -120,13 +141,14 @@ classDiagram
 
         %% Relacionamentos
         +UUID ordem_servico_id FK
+        +UUID created_by FK
 
         %% Financeiro
         +Decimal valor_parcela
 
         %% Controle
-        +String metodo_pagamento
-        +String status_pagamento
+        +Enum metodo_pagamento
+        +Enum status_pagamento
         +Integer numero_parcela
 
         %% Datas
@@ -135,6 +157,8 @@ classDiagram
 
         %% Auditoria
         +Timestamp created_at
+        +Timestamp updated_at
+        +Timestamp deleted_at
     }
 
     %% Relacionamentos
@@ -142,6 +166,7 @@ classDiagram
     Usuario "1" --> "*" Cliente : cadastra
     Usuario "1" --> "*" Servico : cadastra
     Usuario "1" --> "*" OrdemServico : registra
+    Usuario "1" --> "*" Pagamento : registra
 
     Cliente "1" --> "*" OrdemServico : possui
 
