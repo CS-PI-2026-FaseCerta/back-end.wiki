@@ -1,26 +1,27 @@
 ```mermaid
 classDiagram
     direction TB
-
+ 
     class Cliente {
         +UUID id
-
+ 
         %% Identificação
-        +Enum tipo_pessoa
-
+        +Enum tipoPessoa
+ 
         %% Pessoa Física
-        +String nome_completo
+        +String nomeCompleto
         +String cpf
-
+ 
         %% Pessoa Jurídica
-        +String razao_social
+        +String razaoSocial
         +String cnpj
-        +String insc_estadual
-        +String insc_municipal
-
+        +String inscEstadual
+        +String inscMunicipal
+ 
         %% Dados Compartilhados
         +String telefone
-
+        +String email
+ 
         %% Endereço
         +String cep
         +String logradouro
@@ -29,152 +30,153 @@ classDiagram
         +String bairro
         +String cidade
         +String estado
-
+ 
         %% Extras
         +Text anotacoes
-
+ 
         %% Auditoria
-        +UUID created_by FK
-
-        +Timestamp created_at
-        +Timestamp updated_at
-        +Timestamp deleted_at
+        +UUID createdBy FK
+        +UUID updatedBy FK
+        +Timestamp createdAt
+        +Timestamp updatedAt
+        +Timestamp deletedAt
     }
-
+ 
     class Usuario {
         +UUID id
-
+ 
         %% Acesso
         +String email
-        +String senha_hash
+        +String senhaHash
         +Enum perfil
-
+ 
         %% Segurança
         +Boolean ativo
-        +Timestamp ultimo_login_at
-
+        +Timestamp ultimoLoginAt
+ 
         %% Auditoria
-        +Timestamp created_at
-        +Timestamp updated_at
-        +Timestamp deleted_at
-
+        +Timestamp createdAt
+        +Timestamp updatedAt
+        +Timestamp deletedAt
+ 
         +autenticar()
     }
-
+ 
     class Servico {
         +UUID id
-
+ 
         %% Dados principais
         +String nome
         +Text descricao
-
+        +String categoria
+ 
         %% Precificação
-        +Enum tipo_cobranca
-        +Decimal valor_base
-
+        +Enum tipoCobranca
+        +Decimal valorBase
+ 
         %% Auditoria
-        +UUID created_by FK
-
-        +Timestamp created_at
-        +Timestamp updated_at
-        +Timestamp deleted_at
+        +UUID createdBy FK
+        +UUID updatedBy FK
+        +Timestamp createdAt
+        +Timestamp updatedAt
+        +Timestamp deletedAt
     }
-
+ 
     class OrdemServico {
         +UUID id
-
+ 
         %% Identificação
-        +String numero_os
-
+        +String numeroOs
+ 
         %% Relacionamentos
-        +UUID cliente_id FK
-        +UUID created_by FK
-
+        +UUID clienteId FK
+        +UUID createdBy FK
+        +UUID updatedBy FK
+ 
         %% Financeiro
-        +Decimal valor_subtotal
-
-        +Enum desconto_tipo
-        +Decimal desconto_digitado
-        +Decimal valor_desconto_calculado
-
-        +Decimal valor_adicional
-        +Decimal valor_total
-
+        +Decimal valorSubtotal
+        +Enum descontoTipo
+        +Decimal descontoDigitado
+        +Decimal valorDescontoCalculado
+        +Decimal valorAdicional
+        +Decimal valorTotal
+ 
         %% Status
-        +Enum status_os
-
+        +Enum statusOs
+ 
         %% Observações
-        +Text observacao_geral
-
+        +Text observacaoGeral
+ 
         %% Auditoria
-        +Timestamp created_at
-        +Timestamp updated_at
-        +Timestamp deleted_at
-
+        +Timestamp createdAt
+        +Timestamp updatedAt
+        +Timestamp deletedAt
+ 
         +calcularTotal()
         +gerarPDF()
     }
-
+ 
     class OSServico {
         +UUID id
-
+ 
         %% Relacionamentos
-        +UUID ordem_servico_id FK
-        +UUID servico_id FK
-
+        +UUID ordemServicoId FK
+        +UUID servicoId FK
+ 
         %% Execução
         +Decimal quantidade
-
+ 
         %% Congelamento financeiro
-        +Decimal valor_unitario_cobrado
-        +Decimal valor_total_item
-
+        +Decimal valorUnitarioCobrado
+        +Decimal taxaCambioUtilizada
+        +Decimal valorTotalItem
+ 
         %% Observações
         +Text observacao
-
+ 
         %% Auditoria
-        +Timestamp created_at
+        +Timestamp createdAt
     }
-
+ 
     class Pagamento {
         +UUID id
-
+ 
         %% Relacionamentos
-        +UUID ordem_servico_id FK
-        +UUID created_by FK
-
+        +UUID ordemServicoId FK
+        +UUID createdBy FK
+        +UUID updatedBy FK
+ 
         %% Financeiro
-        +Decimal valor_parcela
-
+        +Decimal valorParcela
+ 
         %% Controle
-        +Enum metodo_pagamento
-        +Enum status_pagamento
-        +Integer numero_parcela
-
+        +Enum metodoPagamento
+        +Enum statusPagamento
+        +Integer numeroParcela
+ 
         %% Datas
-        +Timestamp data_vencimento
-        +Timestamp data_pagamento
-
+        +Timestamp dataVencimento
+        +Timestamp dataPagamento
+ 
         %% Auditoria
-        +Timestamp created_at
-        +Timestamp updated_at
-        +Timestamp deleted_at
+        +Timestamp createdAt
+        +Timestamp updatedAt
+        +Timestamp deletedAt
     }
-
+ 
     %% Relacionamentos
-
     Usuario "1" --> "*" Cliente : cadastra
     Usuario "1" --> "*" Servico : cadastra
     Usuario "1" --> "*" OrdemServico : registra
     Usuario "1" --> "*" Pagamento : registra
-
+ 
     Cliente "1" --> "*" OrdemServico : possui
-
+ 
     OrdemServico "1" --> "*" OSServico : contém
     Servico "1" --> "*" OSServico : referencia
-
+ 
     OrdemServico "1" --> "1..*" Pagamento : gera
-``` 
+```
 
 # Visão Geral do Diagrama de Classes
 
